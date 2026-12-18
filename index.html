@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>簡單計算機</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#eeeaf7;color:#29263c;font:16px system-ui,sans-serif;padding:12px}
+main{width:min(100%,390px);padding:22px;border-radius:32px;background:#fffefa;box-shadow:0 20px 45px #46386320,0 4px 0 #d6d0e3;position:relative}
+header{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+h1{font-size:17px;letter-spacing:.06em;margin:0}
+.logo{display:grid;grid-template-columns:repeat(2,1fr);background:#6951cb;color:white;border-radius:9px;width:32px;padding:4px;text-align:center;font:bold 12px/12px Arial}
+button{border:0;cursor:pointer;color:inherit;font:500 25px Arial,sans-serif;display:grid;place-items:center;background:#f4f3f8;border-radius:17px;box-shadow:0 3px #e7e5ee;touch-action:manipulation}
+button:hover{filter:brightness(.96)}
+button:active{transform:translateY(2px);box-shadow:none}
+button:focus-visible{outline:3px solid #937aff}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#history{margin-left:auto;background:transparent;box-shadow:none;width:38px;height:38px}
+.screen{background:#28253e;color:white;padding:18px 20px;border-radius:20px;text-align:right;font-family:Arial,sans-serif}
+#formula{color:#c9c2e3;height:24px;white-space:nowrap;overflow:auto}
+output{display:block;font-size:54px;line-height:68px;height:68px;white-space:nowrap}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:clamp(46px,9svh,68px);gap:13px 10px;margin:20px 0 4px}
+.op,.fn{background:#e9e3ff;color:#5941b7;box-shadow:0 3px #d8cff9}
+.op{font-size:30px}
+.fn{font-size:21px}
+.clear{background:#ffe3d9;color:#b74525;box-shadow:0 3px #f8cfc1}
+.equals{background:#6951cb;color:white;box-shadow:0 3px #5038aa}
+section{position:absolute;inset:76px 16px 16px;background:#fffefa;overflow:auto;padding:6px}
+section button{width:100%;display:block;text-align:right;font-size:19px;padding:14px;margin-bottom:10px;overflow-wrap:anywhere}
+small{display:block;color:#706989;margin-bottom:5px}
+p{text-align:center;color:#706989}
+@media(max-height:600px),(max-width:360px){main{padding:14px}.screen{padding:8px 12px}.keys{gap:9px;margin-top:12px}header{margin-bottom:8px}}
+</style>
+<main>
+<header><span class="logo" aria-hidden="true"><b>+</b><b>−</b><b>×</b><b>÷</b></span><h1>簡單計算機</h1>
+<button id="history" aria-label="計算紀錄" title="計算紀錄" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></svg></button></header>
+<div class="screen"><div id="formula"></div><output>0</output></div>
+<div class="keys">
+<button class="fn clear">AC</button><button class="fn" aria-label="切換正負號">±</button><button class="fn">%</button><button class="op">÷</button>
+<button>7</button><button>8</button><button>9</button><button class="op">×</button>
+<button>4</button><button>5</button><button>6</button><button class="op">−</button>
+<button>1</button><button>2</button><button>3</button><button class="op">+</button>
+<button>0</button><button>.</button><button aria-label="退格" data-key="Backspace"><svg viewBox="0 0 24 24"><path d="M9 5h12v14H9l-7-7zM12 9l6 6m0-6-6 6"/></svg></button><button class="op equals">=</button>
+</div>
+<section hidden></section>
+</main>
+<script>
+const $=s=>document.querySelector(s), out=$('output'), panel=$('section'), toggle=$('#history')
+let value='0', left=null, op='', fresh=false, line='', records=[]
+function reset(v='0'){value=v;left=null;op='';fresh=false;line=''}
+function render(){
+  $('#formula').textContent=line
+  out.textContent=value.replace('-','−')
+  out.style.fontSize='54px'
+  if(out.scrollWidth>out.clientWidth)out.style.fontSize=53*out.clientWidth/out.scrollWidth+'px'
+}
+function format(n){return Number.isFinite(n)?String(+n.toPrecision(12)):'超出範圍'}
+function input(k){
+  if(k==='AC')reset()
+  else if(/^[0-9.]$/.test(k)){
+    if(fresh){value='0';fresh=false;if(!op)line=''}
+    if(k==='.'){if(!value.includes('.')&&!value.includes('e'))value+='.'}
+    else if(value.replace(/[-.]/g,'').length<12&&!value.includes('e'))value=value.replace(/^(-?)0$/,'$1')+k
+  }else if(k==='Backspace'){
+    if(!op && fresh)reset()
+    else if(!fresh)value=value.includes('e')?'0':value.slice(0,-1).replace(/^-$|^$/,'0')
+  }else if(k==='±'||k==='%'){
+    if(fresh&&op)value='0'
+    if(!op)line=''
+    fresh=false
+    if(k==='±')value=value.startsWith('-')?value.slice(1):'-'+value
+    else value=format((op==='+'||op==='−'?left:1)*(+value/100))
+  }else{
+    if(op&&(!fresh||k==='=')){
+      const b=+value
+      line=left+' '+op+' '+value+' ='
+      value=op==='÷'&&b===0?'無法除以零':format(op==='+'?left+b:op==='−'?left-b:op==='×'?left*b:left/b)
+      if(Number.isFinite(+value)){records.unshift([line,value]);records.length=Math.min(records.length,30)}
+    }
+    if(k==='='||!Number.isFinite(+value)){op='';left=null}
+    else{left=+value;op=k;line=left+' '+op}
+    fresh=true
+  }
+  if(!Number.isFinite(+value)){const error=value;reset();out.textContent=error;out.style.fontSize='26px';$('#formula').textContent='';return}
+  render()
+}
+$('.keys').onclick=e=>{const b=e.target.closest('button');if(b)input(b.dataset.key||b.textContent)}
+toggle.onclick=()=>{
+  panel.hidden=!panel.hidden
+  $('.keys').inert=!panel.hidden
+  toggle.setAttribute('aria-expanded',String(!panel.hidden))
+  $('h1').textContent=panel.hidden?'簡單計算機':'計算紀錄'
+  toggle.setAttribute('aria-label',panel.hidden?'計算紀錄':'返回計算機')
+  panel.innerHTML=records.length?'':'<p>尚無計算紀錄</p>'
+  for(const [expr,v] of records){
+    const b=document.createElement('button'),s=document.createElement('small')
+    s.textContent=expr;b.append(s,v)
+    b.onclick=()=>{reset(v);fresh=true;toggle.click();render()}
+    panel.append(b)
+  }
+}
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey)return
+  if(!panel.hidden){if(e.key==='Escape')toggle.click();return}
+  const k=({Enter:'=',Escape:'AC',Delete:'AC','/':'÷','*':'×','-':'−'})[e.key]||e.key
+  if(/^[0-9.+×÷%=−]$/.test(k)||k==='AC'||k==='Backspace'){e.preventDefault();input(k)}
+})
+window.onresize=render
+</script>
+</html>
